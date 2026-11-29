@@ -1,726 +1,169 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { GameService } from '../../services/game.service';
-import { InventoryService } from '../../services/inventory.service';
-import { SoundService } from '../../services/sound.service';
 import { CurrencyService } from '../../services/currency.service';
-
-import { ThemeCreatorComponent } from '../theme-creator/theme-creator.component';
+import { GameService } from '../../services/game.service';
+import { WalletService } from '../../services/wallet.service';
+import { CustomerService } from '../../services/customer.service';
+import { InventoryService } from '../../services/inventory.service';
+import { SalesHistoryService } from '../../services/sales-history.service';
+import { CartService } from '../../services/cart.service';
+import { ConfirmService } from '../../services/confirm.service';
+import { ToastService } from '../../services/toast.service';
+import { PersonaType } from '../../models/wallet.model';
+import { IconComponent } from '../../shared/icon.component';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, ThemeCreatorComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, IconComponent],
   template: `
-    <button class="settings-icon-btn" (click)="showModal = true" title="Settings">
-      ⚙️
-    </button>
-
-    @if (showModal) {
-      <div class="modal-overlay" (click)="showModal = false">
-        <div class="modal-content" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h2>⚙️ Settings</h2>
-            <button class="close-button" (click)="showModal = false">&times;</button>
-          </div>
-          
-          <div class="modal-body">
-            <div class="settings-section">
-              <h3>🔊 Sound</h3>
-              <div class="setting-item">
-                <span>Sound Effects</span>
-                <button 
-                  [class]="'btn ' + (gameService.soundEnabled() ? 'btn-primary' : 'btn-secondary')"
-                  (click)="toggleSound()">
-                  {{ gameService.soundEnabled() ? '🔊 On' : '🔇 Off' }}
-                </button>
-              </div>
-            </div>
-
-            <div class="settings-section">
-              <h3>💱 Currency</h3>
-              <div class="setting-item">
-                <label for="currency-select" class="currency-label">
-                  <span class="label-text">Select your currency:</span>
-                  <span class="current-currency">{{ getCurrentCurrencyDisplay() }}</span>
-                </label>
-                <select 
-                  id="currency-select"
-                  class="currency-select"
-                  [value]="getCurrentCurrencyCode()"
-                  (change)="onCurrencyChange($any($event.target).value)">
-                  <option value="USD">$ US Dollar (USD)</option>
-                  <option value="EUR">€ Euro (EUR)</option>
-                  <option value="GBP">£ British Pound (GBP)</option>
-                  <option value="INR">₹ Indian Rupee (INR)</option>
-                  <option value="JPY">¥ Japanese Yen (JPY)</option>
-                  <option value="CNY">¥ Chinese Yuan (CNY)</option>
-                  <option value="AUD">A$ Australian Dollar (AUD)</option>
-                  <option value="CAD">C$ Canadian Dollar (CAD)</option>
-                  <option value="CHF">Fr Swiss Franc (CHF)</option>
-                  <option value="SEK">kr Swedish Krona (SEK)</option>
-                  <option value="NZD">NZ$ New Zealand Dollar (NZD)</option>
-                  <option value="SGD">S$ Singapore Dollar (SGD)</option>
-                  <option value="HKD">HK$ Hong Kong Dollar (HKD)</option>
-                  <option value="KRW">₩ South Korean Won (KRW)</option>
-                  <option value="MXN">Mex$ Mexican Peso (MXN)</option>
-                  <option value="BRL">R$ Brazilian Real (BRL)</option>
-                  <option value="ZAR">R South African Rand (ZAR)</option>
-                  <option value="AED">د.إ UAE Dirham (AED)</option>
-                  <option value="SAR">ر.س Saudi Riyal (SAR)</option>
-                  <option value="TRY">₺ Turkish Lira (TRY)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="settings-section">
-              <h3>📊 Your Progress</h3>
-              <div class="stats-grid">
-                <div class="stat-box">
-                  <div class="stat-label">Level</div>
-                  <div class="stat-value">{{ gameService.level() }}</div>
-                </div>
-                <div class="stat-box">
-                  <div class="stat-label">Coins</div>
-                  <div class="stat-value">{{ gameService.coins() }}</div>
-                </div>
-                <div class="stat-box">
-                  <div class="stat-label">Score</div>
-                  <div class="stat-value">{{ gameService.score() }}</div>
-                </div>
-                <div class="stat-box">
-                  <div class="stat-label">Streak</div>
-                  <div class="stat-value">{{ gameService.gameState().dailyStreak }} 🔥</div>
-                </div>
-              </div>
-              <div class="info-box">
-                <p>📦 Items in Store: {{ inventoryService.inventoryCount() }}</p>
-                <p>🏆 Achievements: {{ unlockedAchievements() }} / {{ totalAchievements() }}</p>
-              </div>
-            </div>
-
-            <div class="settings-section">
-              <h3>🎨 Theme</h3>
-              <app-theme-creator></app-theme-creator>
-            </div>
-
-            <div class="settings-section danger-zone">
-              <h3>⚠️ Danger Zone</h3>
-              <p class="warning-text">
-                These actions cannot be undone!
-              </p>
-              
-              <div class="danger-actions">
-                <button 
-                  class="btn btn-danger danger-btn"
-                  (click)="confirmClearInventory()">
-                  🗑️ Clear Inventory Only
-                </button>
-                
-                <button 
-                  class="btn btn-danger danger-btn"
-                  (click)="confirmResetProgress()">
-                  🔄 Reset Game Progress
-                </button>
-                
-                <button 
-                  class="btn btn-danger danger-btn"
-                  (click)="confirmResetEverything()">
-                  💥 Reset Everything
-                </button>
-              </div>
-            </div>
-          </div>
+    <div class="page narrow">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Settings</h1>
+          <p class="page-subtitle">Make the shop work the way you like.</p>
         </div>
       </div>
-    }
 
-    @if (showConfirmModal()) {
-      <div class="modal-overlay confirm-overlay" (click)="cancelReset()">
-        <div class="modal-content confirm-modal" (click)="$event.stopPropagation()">
-          <div class="modal-header warning-header">
-            <h2>⚠️ Are You Sure?</h2>
-          </div>
-          
-          <div class="modal-body">
-            <div class="confirm-content">
-              <div class="warning-icon">{{ confirmIcon() }}</div>
-              <h3>{{ confirmTitle() }}</h3>
-              <p>{{ confirmMessage() }}</p>
-              
-              @if (resetType() === 'everything') {
-                <div class="severe-warning">
-                  <strong>This will delete:</strong>
-                  <ul>
-                    <li>All your progress (Level, XP, Coins, Score)</li>
-                    <li>All achievements</li>
-                    <li>All items in your store</li>
-                    <li>Your daily streak</li>
-                  </ul>
-                  <p><strong>You will start from Level 1 with nothing!</strong></p>
-                </div>
-              }
-            </div>
-          </div>
+      <section class="card">
+        <div class="card-header"><h2 class="card-title">General</h2></div>
 
-          <div class="modal-footer">
-            <button class="btn btn-secondary" (click)="cancelReset()">
-              ❌ Cancel - Keep My Data
-            </button>
-            <button class="btn btn-danger pulse-danger" (click)="confirmReset()">
-              ✓ Yes, Reset {{ resetType() === 'everything' ? 'Everything' : 'It' }}
-            </button>
-          </div>
+        <div class="setting">
+          <div class="s-text"><strong>Currency</strong><span>Used for prices, receipts and your wallet.</span></div>
+          <select class="select auto" [ngModel]="currency.currencyCode()" (ngModelChange)="currency.setCurrency($event)" aria-label="Currency">
+            @for (c of currency.availableCurrencies; track c.code) {
+              <option [value]="c.code">{{ c.code }} — {{ c.symbol }} {{ c.name }}</option>
+            }
+          </select>
         </div>
-      </div>
-    }
 
-    @if (showSuccessModal()) {
-      <div class="modal-overlay" (click)="closeSuccessModal()">
-        <div class="modal-content success-modal" (click)="$event.stopPropagation()">
-          <div class="modal-header success-header">
-            <h2>✅ Reset Complete!</h2>
-          </div>
-          
-          <div class="modal-body">
-            <div class="success-content">
-              <div class="success-icon">🎉</div>
-              <p>{{ successMessage() }}</p>
-              <p class="success-subtext">Ready for a fresh start!</p>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button class="btn btn-primary" (click)="closeSuccessModal()">
-              🚀 Continue Playing
-            </button>
-          </div>
+        <div class="setting">
+          <div class="s-text"><strong>Sound effects</strong><span>Beeps for scans, sales and rewards.</span></div>
+          <button class="switch" role="switch" [attr.aria-checked]="game.soundEnabled()" (click)="game.toggleSound()" aria-label="Sound effects"><i></i></button>
         </div>
-      </div>
-    }
+
+        @if (isSeller()) {
+          <div class="setting">
+            <div class="s-text"><strong>Customer rush</strong><span>Pretend customers queue up with orders for bonus coins.</span></div>
+            <button class="switch" role="switch" [attr.aria-checked]="customers.enabled()" (click)="customers.setEnabled(!customers.enabled())" aria-label="Customer rush"><i></i></button>
+          </div>
+
+          <div class="setting stack-sm">
+            <div class="s-text"><strong>Shop name</strong><span>Shown on receipts and payment codes.</span></div>
+            <form class="row name" (ngSubmit)="rename()">
+              <input class="input" name="shop" maxlength="30" [ngModel]="shopName()" (ngModelChange)="shopName.set($event)" aria-label="Shop name" />
+              <button class="btn btn-secondary" type="submit" [disabled]="!shopName().trim() || shopName().trim() === wallet.storeName()">Save</button>
+            </form>
+          </div>
+        }
+      </section>
+
+      @if (isSeller()) {
+        <section class="card danger-zone">
+          <div class="card-header"><h2 class="card-title">Shop data</h2></div>
+          <div class="setting">
+            <div class="s-text"><strong>Remove all stock</strong><span>Empties your shelves. Sales history stays.</span></div>
+            <button class="btn btn-danger-soft btn-sm" (click)="clearStock()">Remove stock</button>
+          </div>
+          <div class="setting">
+            <div class="s-text"><strong>Clear sales history</strong><span>Deletes every sale record.</span></div>
+            <button class="btn btn-danger-soft btn-sm" (click)="clearSales()">Clear history</button>
+          </div>
+        </section>
+      }
+
+      <section class="card danger-zone">
+        <div class="card-header"><h2 class="card-title">Reset</h2></div>
+        <div class="setting">
+          <div class="s-text"><strong>Erase everything</strong><span>Deletes all profiles, wallets, stock, sales and progress from this device.</span></div>
+          <button class="btn btn-danger btn-sm" (click)="eraseAll()">Erase all</button>
+        </div>
+      </section>
+
+      <p class="about text-muted">My Shop · everything is saved on this device only.</p>
+    </div>
   `,
   styles: [`
-    .settings-icon-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.2);
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      cursor: pointer;
-      font-size: 1.25rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s;
-    }
-
-    .settings-icon-btn:hover {
-      background: rgba(255, 255, 255, 0.3);
-      transform: scale(1.1) rotate(90deg);
-    }
-
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.6);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      animation: fadeIn 0.2s;
-    }
-
-    .confirm-overlay {
-      z-index: 1001;
-    }
-
-    .modal-content {
-      background: white;
-      border-radius: 20px;
-      width: 90%;
-      max-width: 600px;
-      max-height: 90vh;
-      overflow-y: auto;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-      animation: slideUp 0.3s;
-    }
-
-    .confirm-modal {
-      max-width: 500px;
-    }
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 1.5rem;
-      border-bottom: 2px solid #f0f0f0;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-      border-radius: 20px 20px 0 0;
-    }
-
-    .warning-header {
-      background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
-    }
-
-    .success-header {
-      background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
-    }
-
-    .modal-header h2 {
-      margin: 0;
-      font-size: 1.75rem;
-    }
-
-    .close-button {
-      background: none;
-      border: none;
-      font-size: 3rem;
-      color: white;
-      cursor: pointer;
-      width: 56px;
-      height: 56px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 50%;
-      transition: background 0.2s;
-      line-height: 1;
-    }
-
-    .close-button:hover {
-      background: rgba(255, 255, 255, 0.2);
-    }
-
-    .modal-body {
-      padding: 2rem;
-    }
-
-    .settings-section {
-      margin-bottom: 2rem;
-      padding-bottom: 2rem;
-      border-bottom: 2px solid #f0f0f0;
-
-      &:last-child {
-        border-bottom: none;
-        margin-bottom: 0;
-      }
-
-      h3 {
-        margin: 0 0 1rem 0;
-        font-size: 1.25rem;
-        color: #333;
-      }
-    }
-
-    .setting-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 1rem;
-      background: #f8f9fa;
-      border-radius: 12px;
-      flex-wrap: wrap;
-      gap: 1rem;
-
-      span {
-        font-weight: 500;
-        color: #333;
-      }
-    }
-
-    .currency-label {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-      flex: 1;
-
-      .label-text {
-        font-weight: 600;
-        color: #495057;
-      }
-
-      .current-currency {
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: #28a745;
-      }
-    }
-
-    .currency-select {
-      flex: 1;
-      min-width: 250px;
-      padding: 0.75rem 1rem;
-      font-size: 1rem;
-      font-weight: 600;
-      border: 2px solid #dee2e6;
-      border-radius: 8px;
-      background: white;
-      color: #333;
-      cursor: pointer;
-      transition: all 0.3s;
-
-      &:hover {
-        border-color: #667eea;
-      }
-
-      &:focus {
-        outline: none;
-        border-color: #667eea;
-        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-      }
-
-      option {
-        padding: 0.5rem;
-      }
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1rem;
-    }
-
-    .stat-box {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      padding: 1rem;
-      border-radius: 12px;
-      text-align: center;
-      color: white;
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    }
-
-    .stat-label {
-      font-size: 0.875rem;
-      opacity: 0.9;
-      margin-bottom: 0.5rem;
-    }
-
-    .stat-value {
-      font-size: 1.5rem;
-      font-weight: 700;
-    }
-
-    .info-box {
-      background: #e3f2fd;
-      padding: 1rem;
-      border-radius: 12px;
-      border-left: 4px solid #2196f3;
-
-      p {
-        margin: 0.5rem 0;
-        font-weight: 500;
-        color: #1976d2;
-      }
-    }
-
-    .danger-zone {
-      background: #fff5f5;
-      padding: 1.5rem;
-      border-radius: 12px;
-      border: 2px solid #ffebee;
-    }
-
-    .warning-text {
-      color: #d32f2f;
-      font-weight: 600;
-      margin-bottom: 1rem;
-      font-size: 0.875rem;
-    }
-
-    .danger-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-
-    .danger-btn {
-      width: 100%;
-      font-weight: 600;
-    }
-
-    .confirm-content {
-      text-align: center;
-    }
-
-    .warning-icon, .success-icon {
-      font-size: 4rem;
-      margin: 1rem 0;
-      animation: bounce 0.5s;
-    }
-
-    .confirm-content h3 {
-      font-size: 1.5rem;
-      margin: 1rem 0;
-      color: #333;
-    }
-
-    .confirm-content p {
-      font-size: 1.125rem;
-      color: #666;
-      margin: 1rem 0;
-    }
-
-    .severe-warning {
-      background: #ffebee;
-      padding: 1.5rem;
-      border-radius: 12px;
-      margin-top: 1.5rem;
-      text-align: left;
-      border: 2px solid #ef5350;
-
-      strong {
-        color: #c62828;
-        font-size: 1.125rem;
-      }
-
-      ul {
-        margin: 1rem 0;
-        padding-left: 1.5rem;
-        color: #d32f2f;
-      }
-
-      li {
-        margin: 0.5rem 0;
-      }
-
-      p {
-        margin: 1rem 0 0 0;
-        color: #b71c1c;
-        font-weight: 700;
-        font-size: 1rem;
-      }
-    }
-
-    .success-content {
-      padding: 2rem 0;
-    }
-
-    .success-subtext {
-      color: #4caf50 !important;
-      font-weight: 600;
-    }
-
-    .modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 1rem;
-      padding: 1.5rem;
-      border-top: 2px solid #f0f0f0;
-      flex-wrap: wrap;
-
-      button {
-        flex: 1;
-        min-width: 150px;
-      }
-    }
-
-    .pulse-danger {
-      animation: pulseDanger 1.5s infinite;
-    }
-
-    @keyframes pulseDanger {
-      0%, 100% {
-        transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(244, 67, 54, 0.7);
-      }
-      50% {
-        transform: scale(1.05);
-        box-shadow: 0 0 20px 10px rgba(244, 67, 54, 0);
-      }
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    @keyframes slideUp {
-      from {
-        transform: translateY(30px);
-        opacity: 0;
-      }
-      to {
-        transform: translateY(0);
-        opacity: 1;
-      }
-    }
-
-    @keyframes bounce {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.2); }
-    }
-
-    @media (max-width: 768px) {
-      .modal-content {
-        width: 95%;
-        max-height: 95vh;
-      }
-
-      .modal-body {
-        padding: 1rem;
-      }
-
-      .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-
-      .modal-footer {
-        flex-direction: column;
-
-        button {
-          width: 100%;
-        }
-      }
-    }
-  `],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    .narrow { max-width: 680px; display: flex; flex-direction: column; gap: 1rem; }
+    .narrow .page-header { margin-bottom: 0; }
+    .setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
+    .setting:last-child { border-bottom: 0; }
+    .setting.stack-sm { flex-direction: column; align-items: stretch; }
+    .s-text { display: flex; flex-direction: column; line-height: 1.35; min-width: 0; }
+    .s-text span { font-size: 0.8125rem; color: var(--text-3); }
+    .auto { width: auto; max-width: 240px; }
+    .name .input { flex: 1; }
+    .switch { flex: none; position: relative; width: 48px; height: 28px; border: 0; border-radius: 999px; background: #cbd5e1; cursor: pointer; transition: background 0.18s; }
+    .switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-xs); transition: transform 0.18s; }
+    .switch[aria-checked='true'] { background: var(--brand); }
+    .switch[aria-checked='true'] i { transform: translateX(20px); }
+    .danger-zone .card-title { color: var(--danger); }
+    .about { text-align: center; font-size: 0.8125rem; padding: 0.5rem; }
+    @media (max-width: 520px) { .setting:not(.stack-sm) { flex-wrap: wrap; } .auto { max-width: none; width: 100%; } }
+  `]
 })
 export class SettingsComponent {
-  showModal = false;
-  showConfirmModal = signal(false);
-  showSuccessModal = signal(false);
-  resetType = signal<'inventory' | 'progress' | 'everything'>('inventory');
-
-  confirmTitle = signal('');
-  confirmMessage = signal('');
-  confirmIcon = signal('');
-  successMessage = signal('');
+  shopName = signal('');
+  isSeller = computed(() => this.wallet.persona()?.type === PersonaType.SELLER);
 
   constructor(
-    public gameService: GameService,
-    public inventoryService: InventoryService,
-    private soundService: SoundService,
-    public currencyService: CurrencyService
-  ) { }
-
-  toggleSound(): void {
-    this.gameService.toggleSound();
-    this.soundService.setEnabled(this.gameService.soundEnabled());
-    this.soundService.playSound('click');
+    public currency: CurrencyService,
+    public game: GameService,
+    public wallet: WalletService,
+    public customers: CustomerService,
+    private inventory: InventoryService,
+    private history: SalesHistoryService,
+    private cart: CartService,
+    private confirm: ConfirmService,
+    private toast: ToastService
+  ) {
+    this.shopName.set(this.wallet.storeName());
   }
 
-  onCurrencyChange(currencyCode: string): void {
-    this.currencyService.setCurrency(currencyCode);
-    this.soundService.playSound('success');
+  rename(): void {
+    this.wallet.renameStore(this.shopName());
+    this.toast.success('Shop renamed', this.wallet.storeName());
   }
 
-  getCurrentCurrencyCode(): string {
+  async clearStock(): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Remove all stock?',
+      message: `This deletes all ${this.inventory.inventoryCount()} products from your shelves.`,
+      confirmText: 'Remove stock',
+      tone: 'danger'
+    });
+    if (!ok) return;
+    this.inventory.clearAll();
+    this.cart.clearCart();
+    this.toast.info('Stock removed');
+  }
+
+  async clearSales(): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Clear sales history?',
+      message: 'Every sale record will be deleted. This cannot be undone.',
+      confirmText: 'Clear history',
+      tone: 'danger'
+    });
+    if (!ok) return;
+    this.history.clearHistory();
+    this.toast.info('Sales history cleared');
+  }
+
+  async eraseAll(): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Erase everything?',
+      message: 'All profiles, wallets, stock, sales and progress on this device will be deleted. This cannot be undone.',
+      confirmText: 'Erase all',
+      tone: 'danger'
+    });
+    if (!ok) return;
     try {
-      return this.currencyService.currencyCode();
-    } catch (error) {
-      console.error('Error getting currency code:', error);
-      return 'USD';
+      localStorage.clear();
+    } catch {
+      /* ignore */
     }
-  }
-
-  getCurrentCurrencyDisplay(): string {
-    try {
-      const curr = this.currencyService.currency();
-      return `${curr.symbol} ${curr.code}`;
-    } catch (error) {
-      console.error('Error getting currency display:', error);
-      return '$ USD';
-    }
-  }
-
-  unlockedAchievements(): number {
-    return this.gameService.gameState().achievements.filter(a => a.unlocked).length;
-  }
-
-  totalAchievements(): number {
-    return this.gameService.gameState().achievements.length;
-  }
-
-  confirmClearInventory(): void {
-    this.resetType.set('inventory');
-    this.confirmTitle.set('Clear All Inventory?');
-    this.confirmMessage.set('This will remove all items from your store, but keep your level, coins, and achievements.');
-    this.confirmIcon.set('🗑️');
-    this.showConfirmModal.set(true);
-    this.soundService.playSound('click');
-  }
-
-  confirmResetProgress(): void {
-    this.resetType.set('progress');
-    this.confirmTitle.set('Reset Game Progress?');
-    this.confirmMessage.set('This will reset your level, coins, score, and achievements back to the beginning, but keep your inventory items.');
-    this.confirmIcon.set('🔄');
-    this.showConfirmModal.set(true);
-    this.soundService.playSound('click');
-  }
-
-  confirmResetEverything(): void {
-    this.resetType.set('everything');
-    this.confirmTitle.set('Reset EVERYTHING?');
-    this.confirmMessage.set('This will completely reset the game like you never played before.');
-    this.confirmIcon.set('💥');
-    this.showConfirmModal.set(true);
-    this.soundService.playSound('error');
-  }
-
-  cancelReset(): void {
-    this.showConfirmModal.set(false);
-    this.soundService.playSound('click');
-  }
-
-  confirmReset(): void {
-    const type = this.resetType();
-
-    switch (type) {
-      case 'inventory':
-        this.clearInventory();
-        this.successMessage.set('All inventory items have been removed!');
-        break;
-      case 'progress':
-        this.resetProgress();
-        this.successMessage.set('Your game progress has been reset!');
-        break;
-      case 'everything':
-        this.resetEverything();
-        this.successMessage.set('Everything has been reset! Welcome back!');
-        break;
-    }
-
-    this.showConfirmModal.set(false);
-    this.showSuccessModal.set(true);
-    this.soundService.playSound('success');
-  }
-
-  private clearInventory(): void {
-    // Clear inventory from localStorage
-    localStorage.removeItem('inventory_items');
-    // Force reload to update the inventory service
-    window.location.reload();
-  }
-
-  private resetProgress(): void {
-    // Clear game state
-    localStorage.removeItem('kids_game_state');
-    localStorage.removeItem('kids_current_theme');
-    localStorage.removeItem('total_scans');
-    localStorage.removeItem('total_items_added');
-    localStorage.removeItem('total_sales');
-    // Force reload
-    window.location.reload();
-  }
-
-  private resetEverything(): void {
-    // Clear everything
-    localStorage.clear();
-    // Force reload
-    window.location.reload();
-  }
-
-  closeSuccessModal(): void {
-    this.showSuccessModal.set(false);
-    this.showModal = false;
+    location.reload();
   }
 }
-
