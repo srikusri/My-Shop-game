@@ -32,6 +32,8 @@ export interface Persona {
   id: string;
   type: PersonaType;
   name: string;
+  /** Shop name (sellers only). */
+  storeName?: string;
   wallet: Wallet;
   createdAt: Date;
 }

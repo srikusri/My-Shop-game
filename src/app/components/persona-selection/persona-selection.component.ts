@@ -1,322 +1,202 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { WalletService } from '../../services/wallet.service';
-import { PersonaType } from '../../models/wallet.model';
+import { WalletService, BUYER_WELCOME_BONUS } from '../../services/wallet.service';
+import { ConfirmService } from '../../services/confirm.service';
+import { SoundService } from '../../services/sound.service';
+import { CurrencyFormatPipe } from '../../pipes/currency-format.pipe';
+import { PersonaType, Persona } from '../../models/wallet.model';
+import { IconComponent } from '../../shared/icon.component';
 
 @Component({
   selector: 'app-persona-selection',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, IconComponent, CurrencyFormatPipe],
   template: `
-    @if (!walletService.hasPersona()) {
-      <div class="persona-overlay">
-        <div class="persona-modal">
-          <div class="persona-header">
-            <h1>👋 Welcome to My Shop Game!</h1>
-            @if (selectedType()) {
-              <p>What's your name?</p>
-            } @else {
-              <p>Choose how you want to play</p>
-            }
-          </div>
-
-          @if (!selectedType()) {
-            <div class="persona-buttons">
-              <button 
-                class="simple-btn seller-btn"
-                (click)="selectPersona(PersonaType.SELLER)">
-                <span class="btn-icon">🏪</span>
-                <span class="btn-text">I'm a Seller</span>
-              </button>
-
-              <button 
-                class="simple-btn buyer-btn"
-                (click)="selectPersona(PersonaType.BUYER)">
-                <span class="btn-icon">🛍️</span>
-                <span class="btn-text">I'm a Buyer</span>
-              </button>
-            </div>
-          } @else {
-            <div class="name-input-section">
-              <div class="selected-persona-display">
-                <span class="persona-icon-large">
-                  {{ selectedType() === PersonaType.SELLER ? '🏪' : '🛍️' }}
-                </span>
-                <span class="persona-label">
-                  {{ selectedType() === PersonaType.SELLER ? 'Seller' : 'Buyer' }}
-                </span>
-              </div>
-
-              <input 
-                type="text" 
-                [(ngModel)]="personaName"
-                [placeholder]="selectedType() === PersonaType.SELLER ? 'Enter store owner name' : 'Enter your name'"
-                maxlength="20"
-                class="name-input"
-                (keyup.enter)="confirmSelection()"
-                autofocus>
-
-              <div class="button-group">
-                <button 
-                  class="btn btn-secondary"
-                  (click)="goBack()">
-                  ← Back
-                </button>
-                <button 
-                  class="btn btn-primary btn-large"
-                  (click)="confirmSelection()"
-                  [disabled]="!personaName().trim()">
-                  Start Playing 🚀
-                </button>
-              </div>
-            </div>
-          }
+    <div class="wrap">
+      <div class="panel card">
+        <div class="hero">
+          <span class="logo"><app-icon name="store" [size]="28" /></span>
+          <h1>My Shop</h1>
+          <p>Run a pretend shop: stock shelves, serve customers, take payments and learn how money works.</p>
         </div>
+
+        @if (wallet.profiles().length > 0 && !creating()) {
+          <section>
+            <h2 class="section-title">Continue as</h2>
+            <div class="profiles">
+              @for (p of wallet.profiles(); track p.id) {
+                <div class="profile">
+                  <button class="profile-main" (click)="open(p)">
+                    <span class="avatar" [class.buyer]="p.type === Type.BUYER">
+                      <app-icon [name]="p.type === Type.SELLER ? 'store' : 'user'" [size]="20" />
+                    </span>
+                    <span class="info">
+                      <strong class="truncate">{{ p.type === Type.SELLER ? (p.storeName || p.name) : p.name }}</strong>
+                      <span class="meta">
+                        {{ p.type === Type.SELLER ? 'Shopkeeper · ' + p.name : 'Shopper' }}
+                        · {{ p.wallet.balance | currencyFormat }}
+                      </span>
+                    </span>
+                    <app-icon name="chevron-right" [size]="18" />
+                  </button>
+                  <button class="icon-del" (click)="remove(p)" [attr.aria-label]="'Delete ' + p.name">
+                    <app-icon name="trash" [size]="16" />
+                  </button>
+                </div>
+              }
+            </div>
+            <button class="btn btn-secondary btn-block" (click)="startCreate()">
+              <app-icon name="plus" [size]="18" /> New profile
+            </button>
+          </section>
+        } @else {
+          <section>
+            @if (wallet.profiles().length > 0) {
+              <button class="btn btn-ghost btn-sm back" (click)="back()">
+                <app-icon name="arrow-left" [size]="16" /> Back
+              </button>
+            }
+            <h2 class="section-title">Who is playing?</h2>
+
+            <div class="types" role="radiogroup" aria-label="Profile type">
+              <button class="type" role="radio" [attr.aria-checked]="type() === Type.SELLER" [class.selected]="type() === Type.SELLER" (click)="type.set(Type.SELLER)">
+                <app-icon name="store" [size]="28" />
+                <strong>Shopkeeper</strong>
+                <span>Own a shop, manage stock and sell to customers.</span>
+              </button>
+              <button class="type" role="radio" [attr.aria-checked]="type() === Type.BUYER" [class.selected]="type() === Type.BUYER" (click)="type.set(Type.BUYER)">
+                <app-icon name="user" [size]="28" />
+                <strong>Shopper</strong>
+                <span>Start with {{ bonus | currencyFormat }} and pay by scanning QR codes.</span>
+              </button>
+            </div>
+
+            <form class="form" (ngSubmit)="create()" autocomplete="off">
+              <div class="field">
+                <label class="label" for="pname">Your name</label>
+                <input id="pname" class="input" name="name" [ngModel]="name()" (ngModelChange)="name.set($event)" maxlength="20" placeholder="e.g. Aarav" required />
+              </div>
+              @if (type() === Type.SELLER) {
+                <div class="field">
+                  <label class="label" for="sname">Shop name</label>
+                  <input id="sname" class="input" name="store" [ngModel]="storeName()" (ngModelChange)="storeName.set($event)" maxlength="30" placeholder="e.g. Corner Bakery" />
+                  <span class="hint">Shown on receipts and payment QR codes.</span>
+                </div>
+              }
+              <button class="btn btn-primary btn-lg btn-block" type="submit" [disabled]="!canCreate()">
+                Start {{ type() === Type.SELLER ? 'my shop' : 'shopping' }}
+                <app-icon name="arrow-right" [size]="18" />
+              </button>
+            </form>
+          </section>
+        }
       </div>
-    }
+    </div>
   `,
   styles: [`
-    .persona-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 3000;
-      animation: fadeIn 0.3s;
+    :host { display: block; }
+    .wrap {
+      min-height: 100dvh; display: grid; place-items: center; padding: 1.25rem;
+      background:
+        radial-gradient(900px 420px at 15% -10%, var(--brand-soft-2), transparent 60%),
+        radial-gradient(700px 380px at 100% 110%, var(--brand-soft), transparent 60%),
+        var(--bg);
     }
-
-    .persona-modal {
-      background: white;
-      border-radius: 24px;
-      width: 95%;
-      max-width: 600px;
-      padding: 3rem;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-      animation: slideUp 0.5s;
+    .panel { width: 100%; max-width: 480px; padding: 1.75rem; box-shadow: var(--shadow); }
+    .hero { text-align: center; margin-bottom: 1.5rem; }
+    .logo {
+      width: 56px; height: 56px; margin: 0 auto 0.75rem; display: grid; place-items: center;
+      border-radius: 16px; background: var(--brand); color: var(--brand-contrast);
     }
-
-    .persona-header {
-      text-align: center;
-      margin-bottom: 3rem;
+    .hero h1 { font-size: 1.75rem; letter-spacing: -0.03em; }
+    .hero p { color: var(--text-3); font-size: 0.9375rem; margin-top: 0.25rem; }
+    .section-title { font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); margin-bottom: 0.75rem; }
+    .profiles { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+    .profile { display: flex; align-items: stretch; gap: 0.375rem; }
+    .profile-main {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem;
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+      font-family: inherit; text-align: left; cursor: pointer; color: var(--text-3);
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-
-    .persona-header h1 {
-      font-size: 2.5rem;
-      margin: 0 0 1rem 0;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+    .profile-main:hover { border-color: var(--brand); box-shadow: var(--ring); }
+    .avatar {
+      flex: none; width: 42px; height: 42px; display: grid; place-items: center;
+      border-radius: 12px; background: var(--brand-soft); color: var(--brand);
     }
-
-    .persona-header p {
-      font-size: 1.25rem;
-      color: #666;
-      margin: 0;
+    .avatar.buyer { background: var(--success-soft); color: var(--success); }
+    .info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+    .info strong { color: var(--text); font-size: 0.9375rem; }
+    .meta { font-size: 0.8125rem; color: var(--text-3); }
+    .icon-del {
+      flex: none; width: 40px; border: 0; border-radius: var(--radius); background: transparent;
+      color: var(--text-3); cursor: pointer;
     }
-
-    .persona-buttons {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-      margin-bottom: 2rem;
+    .icon-del:hover { background: var(--danger-soft); color: var(--danger); }
+    .back { margin: -0.5rem 0 0.5rem -0.5rem; }
+    .types { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.25rem; }
+    .type {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 1rem;
+      border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+      font-family: inherit; text-align: left; color: var(--text-3); cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
     }
-
-    .simple-btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      padding: 2rem;
-      border: 3px solid;
-      border-radius: 16px;
-      background: white;
-      cursor: pointer;
-      transition: all 0.3s;
-      font-size: 1.5rem;
-      font-weight: 700;
-    }
-
-    .simple-btn:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-    }
-
-    .seller-btn {
-      border-color: #56ab2f;
-      color: #56ab2f;
-    }
-
-    .seller-btn:hover {
-      background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
-      color: white;
-      border-color: #56ab2f;
-    }
-
-    .buyer-btn {
-      border-color: #FF6B9D;
-      color: #FF6B9D;
-    }
-
-    .buyer-btn:hover {
-      background: linear-gradient(135deg, #FF6B9D 0%, #C44569 100%);
-      color: white;
-      border-color: #FF6B9D;
-    }
-
-    .btn-icon {
-      font-size: 3rem;
-    }
-
-    .btn-text {
-      font-size: 1.75rem;
-    }
-
-    .name-input-section {
-      text-align: center;
-      animation: fadeIn 0.3s;
-    }
-
-    .selected-persona-display {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1rem;
-      margin-bottom: 2rem;
-    }
-
-    .persona-icon-large {
-      font-size: 5rem;
-      animation: bounce 2s infinite;
-    }
-
-    .persona-label {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: #667eea;
-    }
-
-    .name-input {
-      width: 100%;
-      padding: 1.25rem 1.5rem;
-      font-size: 1.25rem;
-      border: 3px solid #e0e0e0;
-      border-radius: 16px;
-      text-align: center;
-      font-weight: 600;
-      transition: all 0.3s;
-      margin-bottom: 2rem;
-    }
-
-    .name-input:focus {
-      outline: none;
-      border-color: #667eea;
-      box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
-    }
-
-    .button-group {
-      display: flex;
-      gap: 1rem;
-      justify-content: center;
-    }
-
-    .button-group .btn {
-      flex: 1;
-      max-width: 200px;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    @keyframes slideUp {
-      from {
-        transform: translateY(30px);
-        opacity: 0;
-      }
-      to {
-        transform: translateY(0);
-        opacity: 1;
-      }
-    }
-
-    @keyframes bounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-10px); }
-    }
-
-    @media (max-width: 768px) {
-      .persona-modal {
-        padding: 2rem 1.5rem;
-      }
-
-      .persona-header h1 {
-        font-size: 2rem;
-      }
-
-      .persona-header p {
-        font-size: 1rem;
-      }
-
-      .simple-btn {
-        padding: 1.5rem;
-      }
-
-      .btn-icon {
-        font-size: 2.5rem;
-      }
-
-      .btn-text {
-        font-size: 1.5rem;
-      }
-
-      .persona-icon-large {
-        font-size: 4rem;
-      }
-
-      .button-group {
-        flex-direction: column;
-      }
-
-      .button-group .btn {
-        max-width: 100%;
-      }
-    }
-  `],
-  changeDetection: ChangeDetectionStrategy.OnPush
+    .type strong { color: var(--text); margin-top: 0.25rem; }
+    .type span { font-size: 0.8125rem; line-height: 1.4; }
+    .type:hover { border-color: var(--border-strong); }
+    .type.selected { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+    .form { display: flex; flex-direction: column; gap: 1rem; }
+    @media (max-width: 440px) { .types { grid-template-columns: 1fr; } .panel { padding: 1.25rem; } }
+  `]
 })
 export class PersonaSelectionComponent {
-  PersonaType = PersonaType;
-  
-  selectedType = signal<PersonaType | null>(null);
-  personaName = signal('');
+  protected readonly Type = PersonaType;
+  protected readonly bonus = BUYER_WELCOME_BONUS;
 
-  constructor(public walletService: WalletService) {}
+  type = signal<PersonaType>(PersonaType.SELLER);
+  name = signal('');
+  storeName = signal('');
+  /** Forced open on first launch (no profiles yet), toggled by "New profile" afterwards. */
+  private wantsCreate = signal(false);
+  creating = computed(() => this.wantsCreate() || this.wallet.profiles().length === 0);
+  canCreate = computed(() => this.name().trim().length > 0);
 
-  selectPersona(type: PersonaType): void {
-    this.selectedType.set(type);
-    this.personaName.set('');
+  constructor(
+    public wallet: WalletService,
+    private confirm: ConfirmService,
+    private sound: SoundService
+  ) {}
+
+  startCreate(): void {
+    this.name.set('');
+    this.storeName.set('');
+    this.wantsCreate.set(true);
   }
 
-  goBack(): void {
-    this.selectedType.set(null);
-    this.personaName.set('');
+  back(): void {
+    this.wantsCreate.set(false);
   }
 
-  confirmSelection(): void {
-    const type = this.selectedType();
-    const name = this.personaName().trim();
-    
-    if (type && name) {
-      this.walletService.createPersona(type, name);
-    }
+  open(p: Persona): void {
+    this.sound.playSound('click');
+    this.wallet.switchProfile(p.id);
+  }
+
+  create(): void {
+    if (!this.canCreate()) return;
+    this.sound.playSound('success');
+    this.wallet.createPersona(this.type(), this.name(), this.storeName());
+    this.wantsCreate.set(false);
+  }
+
+  async remove(p: Persona): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: `Delete ${p.name}?`,
+      message: 'This profile and its wallet history will be removed from this device. Shop stock and sales are not affected.',
+      confirmText: 'Delete',
+      tone: 'danger'
+    });
+    if (ok) this.wallet.deleteProfile(p.id);
   }
 }
-

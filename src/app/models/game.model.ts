@@ -7,6 +7,8 @@ export interface GameState {
   achievements: Achievement[];
   dailyStreak: number;
   lastPlayDate: string;
+  /** Lifetime coins earned (never decreases when coins are spent). */
+  totalCoinsEarned?: number;
 }
 
 export interface Achievement {
@@ -33,6 +35,12 @@ export interface StoreTheme {
   };
 }
 
+/** Things that happen in the game that the UI may want to celebrate. */
+export type GameEvent =
+  | { type: 'levelUp'; level: number; bonusCoins: number }
+  | { type: 'achievement'; achievement: Achievement }
+  | { type: 'coins'; amount: number; reason?: string };
+
 export interface CustomerOrder {
   id: string;
   customerName: string;
@@ -49,6 +57,7 @@ export interface OrderItem {
   name: string;
   quantity: number;
   price: number;
+  emoji?: string;
 }
 
 export interface GameSound {
@@ -80,4 +89,3 @@ export interface TutorialStep {
   highlight?: string;
   action?: string;
 }
-

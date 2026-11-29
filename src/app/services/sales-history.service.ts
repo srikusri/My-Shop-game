@@ -1,6 +1,9 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, computed } from '@angular/core';
 import { Sale } from '../models/inventory-item.model';
 import { StorageService } from './storage.service';
+import { roundMoney } from '../shared/money';
+
+const MAX_SALES_KEPT = 500;
 
 @Injectable({
   providedIn: 'root'
@@ -8,85 +11,75 @@ import { StorageService } from './storage.service';
 export class SalesHistoryService {
   private readonly STORAGE_KEY = 'kids_sales_history';
   private salesHistorySignal = signal<Sale[]>([]);
-  
+
   salesHistory = this.salesHistorySignal.asReadonly();
+
+  totalSales = computed(() =>
+    roundMoney(this.salesHistorySignal().reduce((sum, sale) => sum + sale.total, 0))
+  );
+  totalTransactions = computed(() => this.salesHistorySignal().length);
 
   constructor(private storageService: StorageService) {
     this.loadSalesHistory();
   }
 
   private loadSalesHistory(): void {
-    const saved = this.storageService.getItem(this.STORAGE_KEY);
-    if (saved) {
-      try {
-        const sales = JSON.parse(saved);
-        // Convert timestamp strings back to Date objects
-        const salesWithDates = sales.map((sale: any) => ({
+    const sales = this.storageService.getJson<any[]>(this.STORAGE_KEY, []);
+    if (!Array.isArray(sales)) return;
+
+    // Convert timestamp strings back to Date objects
+    this.salesHistorySignal.set(
+      sales
+        .filter(sale => sale && Array.isArray(sale.items))
+        .map(sale => ({
           ...sale,
           timestamp: new Date(sale.timestamp),
-          items: sale.items.map((item: any) => ({
-            ...item,
+          items: sale.items.map((line: any) => ({
+            ...line,
             item: {
-              ...item.item,
-              createdAt: new Date(item.item.createdAt),
-              updatedAt: new Date(item.item.updatedAt)
+              ...line.item,
+              createdAt: new Date(line.item?.createdAt),
+              updatedAt: new Date(line.item?.updatedAt)
             }
           }))
-        }));
-        this.salesHistorySignal.set(salesWithDates);
-      } catch (error) {
-        console.error('Error loading sales history:', error);
-        this.salesHistorySignal.set([]);
-      }
-    }
+        }))
+    );
   }
 
   private saveSalesHistory(): void {
-    this.storageService.setItem(this.STORAGE_KEY, JSON.stringify(this.salesHistory()));
+    this.storageService.setJson(this.STORAGE_KEY, this.salesHistorySignal());
   }
 
   addSale(sale: Sale): void {
-    const currentHistory = this.salesHistory();
-    const updatedHistory = [sale, ...currentHistory]; // Newest first
+    // Newest first; keep the list bounded so localStorage never overflows
+    const updatedHistory = [sale, ...this.salesHistorySignal()].slice(0, MAX_SALES_KEPT);
     this.salesHistorySignal.set(updatedHistory);
     this.saveSalesHistory();
   }
 
   getTotalSales(): number {
-    return this.salesHistory().reduce((sum, sale) => sum + sale.total, 0);
+    return this.totalSales();
   }
 
   getTotalTransactions(): number {
-    return this.salesHistory().length;
+    return this.totalTransactions();
   }
 
   getSalesToday(): Sale[] {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    return this.salesHistory().filter(sale => {
-      const saleDate = new Date(sale.timestamp);
-      saleDate.setHours(0, 0, 0, 0);
-      return saleDate.getTime() === today.getTime();
-    });
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return this.salesHistory().filter(sale => new Date(sale.timestamp) >= start);
   }
 
   getSalesThisWeek(): Sale[] {
-    const today = new Date();
-    const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-    
-    return this.salesHistory().filter(sale => 
-      new Date(sale.timestamp) >= weekAgo
-    );
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    return this.salesHistory().filter(sale => new Date(sale.timestamp) >= weekAgo);
   }
 
   getSalesThisMonth(): Sale[] {
     const today = new Date();
     const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    
-    return this.salesHistory().filter(sale => 
-      new Date(sale.timestamp) >= firstDayOfMonth
-    );
+    return this.salesHistory().filter(sale => new Date(sale.timestamp) >= firstDayOfMonth);
   }
 
   clearHistory(): void {
@@ -95,9 +88,7 @@ export class SalesHistoryService {
   }
 
   deleteSale(saleId: string): void {
-    const updated = this.salesHistory().filter(sale => sale.id !== saleId);
-    this.salesHistorySignal.set(updated);
+    this.salesHistorySignal.set(this.salesHistory().filter(sale => sale.id !== saleId));
     this.saveSalesHistory();
   }
 }
-

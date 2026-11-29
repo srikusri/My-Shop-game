@@ -9,11 +9,7 @@ import { CurrencyService } from '../services/currency.service';
 export class CurrencyFormatPipe implements PipeTransform {
   constructor(private currencyService: CurrencyService) {}
 
-  transform(value: number, decimals: number = 2): string {
-    if (value === null || value === undefined) {
-      return this.currencyService.format(0, decimals);
-    }
-    return this.currencyService.format(value, decimals);
+  transform(value: number | null | undefined, decimals?: number): string {
+    return this.currencyService.format(value ?? 0, decimals);
   }
 }
-
