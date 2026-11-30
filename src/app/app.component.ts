@@ -9,6 +9,7 @@ import { ToastService } from './services/toast.service';
 import { ConfirmService } from './services/confirm.service';
 import { CurrencyFormatPipe } from './pipes/currency-format.pipe';
 import { IconComponent } from './shared/icon.component';
+import { LogoComponent } from './shared/logo.component';
 import { ConfirmDialogComponent } from './shared/confirm-dialog.component';
 import { ToastComponent } from './components/toast/toast.component';
 import { PersonaSelectionComponent } from './components/persona-selection/persona-selection.component';
@@ -45,7 +46,7 @@ const BUYER_NAV: NavItem[] = [
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CurrencyFormatPipe, IconComponent, ConfirmDialogComponent, ToastComponent,
+    CurrencyFormatPipe, IconComponent, LogoComponent, ConfirmDialogComponent, ToastComponent,
     PersonaSelectionComponent, SalesComponent, InventoryManagementComponent, WalletComponent,
     ReportsComponent, RewardsComponent, SettingsComponent, PayComponent
   ],
@@ -59,7 +60,7 @@ const BUYER_NAV: NavItem[] = [
       <div class="shell">
         <aside class="sidebar" aria-label="Main navigation">
           <div class="brand">
-            <span class="logo"><app-icon name="store" [size]="22" /></span>
+            <app-logo [size]="40" />
             <div class="brand-text">
               <strong class="truncate">{{ title() }}</strong>
               <span>{{ isSeller() ? 'Shopkeeper' : 'Shopper' }} · {{ wallet.persona()?.name }}</span>
@@ -88,7 +89,7 @@ const BUYER_NAV: NavItem[] = [
         <div class="main">
           <header class="topbar">
             <div class="mobile-brand">
-              <span class="logo sm"><app-icon name="store" [size]="18" /></span>
+              <app-logo [size]="30" />
               <strong class="truncate">{{ title() }}</strong>
             </div>
 
@@ -166,11 +167,6 @@ const BUYER_NAV: NavItem[] = [
       background: var(--surface); border-right: 1px solid var(--border);
     }
     .brand { display: flex; align-items: center; gap: 0.75rem; padding: 0.25rem 0.5rem 0.75rem; }
-    .logo {
-      flex: none; width: 40px; height: 40px; display: grid; place-items: center;
-      border-radius: 12px; background: var(--brand); color: var(--brand-contrast);
-    }
-    .logo.sm { width: 30px; height: 30px; border-radius: 9px; }
     .brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
     .brand-text strong { font-size: 0.9375rem; }
     .brand-text span { font-size: 0.75rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
