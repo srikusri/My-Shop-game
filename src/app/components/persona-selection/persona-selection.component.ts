@@ -6,17 +6,18 @@ import { SoundService } from '../../services/sound.service';
 import { CurrencyFormatPipe } from '../../pipes/currency-format.pipe';
 import { PersonaType, Persona } from '../../models/wallet.model';
 import { IconComponent } from '../../shared/icon.component';
+import { LogoComponent } from '../../shared/logo.component';
 
 @Component({
   selector: 'app-persona-selection',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, IconComponent, CurrencyFormatPipe],
+  imports: [FormsModule, IconComponent, LogoComponent, CurrencyFormatPipe],
   template: `
     <div class="wrap">
       <div class="panel card">
         <div class="hero">
-          <span class="logo"><app-icon name="store" [size]="28" /></span>
+          <app-logo class="logo" [size]="64" />
           <h1>My Shop</h1>
           <p>Run a pretend shop: stock shelves, serve customers, take payments and learn how money works.</p>
         </div>
@@ -105,10 +106,7 @@ import { IconComponent } from '../../shared/icon.component';
     }
     .panel { width: 100%; max-width: 480px; padding: 1.75rem; box-shadow: var(--shadow); }
     .hero { text-align: center; margin-bottom: 1.5rem; }
-    .logo {
-      width: 56px; height: 56px; margin: 0 auto 0.75rem; display: grid; place-items: center;
-      border-radius: 16px; background: var(--brand); color: var(--brand-contrast);
-    }
+    .logo { margin: 0 auto 0.75rem; }
     .hero h1 { font-size: 1.75rem; letter-spacing: -0.03em; }
     .hero p { color: var(--text-3); font-size: 0.9375rem; margin-top: 0.25rem; }
     .section-title { font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); margin-bottom: 0.75rem; }
